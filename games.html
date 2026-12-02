@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Games · Jaemin Kim</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: "Palatino Linotype", Palatino, Georgia, serif;
+      color: #333;
+      background: #fff;
+      line-height: 1.7;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 60px 24px 80px;
+    }
+
+    a { color: #1a5276; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    nav.tabs { font-size: 14px; margin-bottom: 32px; }
+    nav.tabs a { margin-right: 16px; color: #888; }
+    nav.tabs a.active { color: #333; font-weight: 600; }
+
+    h1 { font-size: 28px; font-weight: 600; margin-bottom: 4px; }
+    .intro { font-size: 15px; color: #666; margin-bottom: 28px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 20px;
+    }
+
+    .game {
+      border: 1px solid #eee;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .thumb { aspect-ratio: 460 / 215; background: #f4f4f4; }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb.logo { background: #3b6e2c; padding: 18px; }
+    .thumb.logo img { object-fit: contain; }
+
+    .info {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 8px 10px;
+      font-size: 14px;
+    }
+    .info .rank { color: #aaa; font-variant-numeric: tabular-nums; min-width: 1.4em; }
+    .info .name { flex: 1; font-weight: 600; line-height: 1.35; }
+    .info .score { color: #c0392b; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .info .score small { color: #aaa; font-weight: 400; font-size: 11px; }
+
+    footer {
+      margin-top: 60px;
+      padding-top: 16px;
+      border-top: 1px solid #eee;
+      font-size: 13px;
+      color: #aaa;
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="tabs">
+    <a href="./">Home</a>
+    <a href="games.html" class="active">Games</a>
+  </nav>
+
+  <h1>Games</h1>
+  <p class="intro">Some of my favorite games, with my personal scores.</p>
+
+  <div class="grid">
+    <div class="game">
+      <div class="thumb"><img src="games/witcher3.jpg" alt="The Witcher 3: Wild Hunt" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">1</span>
+        <span class="name">The Witcher 3: Wild Hunt</span>
+        <span class="score">9.8<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb logo"><img src="games/minecraft-logo.png" alt="Minecraft" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">2</span>
+        <span class="name">Minecraft</span>
+        <span class="score">9.7<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/bg3.jpg" alt="Baldur&#x27;s Gate 3" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">3</span>
+        <span class="name">Baldur&#x27;s Gate 3</span>
+        <span class="score">9.7<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/gta5.jpg" alt="Grand Theft Auto V" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">4</span>
+        <span class="name">Grand Theft Auto V</span>
+        <span class="score">9.6<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/eldenring.jpg" alt="Elden Ring" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">5</span>
+        <span class="name">Elden Ring</span>
+        <span class="score">9.6<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/tlou.jpg" alt="The Last of Us" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">6</span>
+        <span class="name">The Last of Us</span>
+        <span class="score">9.6<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/rimworld.jpg" alt="RimWorld" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">7</span>
+        <span class="name">RimWorld</span>
+        <span class="score">9.5<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/dishonored.jpg" alt="Dishonored" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">8</span>
+        <span class="name">Dishonored</span>
+        <span class="score">9.5<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/dishonored2.jpg" alt="Dishonored 2" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">9</span>
+        <span class="name">Dishonored 2</span>
+        <span class="score">9.5<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/rdr2.jpg" alt="Red Dead Redemption 2" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">10</span>
+        <span class="name">Red Dead Redemption 2</span>
+        <span class="score">9.5<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/bf4.jpg" alt="Battlefield 4" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">11</span>
+        <span class="name">Battlefield 4</span>
+        <span class="score">9.5<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/cyberpunk.jpg" alt="Cyberpunk 2077" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">12</span>
+        <span class="name">Cyberpunk 2077</span>
+        <span class="score">9.3<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/kcd2.jpg" alt="Kingdom Come: Deliverance II" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">13</span>
+        <span class="name">Kingdom Come: Deliverance II</span>
+        <span class="score">9.3<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/bfv.jpg" alt="Battlefield V" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">14</span>
+        <span class="name">Battlefield V</span>
+        <span class="score">9.3<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/tarkov.jpg" alt="Escape from Tarkov" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">15</span>
+        <span class="name">Escape from Tarkov</span>
+        <span class="score">9.1<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/kcd.jpg" alt="Kingdom Come: Deliverance" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">16</span>
+        <span class="name">Kingdom Come: Deliverance</span>
+        <span class="score">9.1<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/readyornot.jpg" alt="Ready or Not" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">17</span>
+        <span class="name">Ready or Not</span>
+        <span class="score">9.0<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/hitman.jpg" alt="Hitman" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">18</span>
+        <span class="name">Hitman</span>
+        <span class="score">9.0<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/r6siege.jpg" alt="Rainbow Six Siege" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">19</span>
+        <span class="name">Rainbow Six Siege</span>
+        <span class="score">8.5<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/hogwarts.jpg" alt="Hogwarts Legacy" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">20</span>
+        <span class="name">Hogwarts Legacy</span>
+        <span class="score">8.5<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/clairobscur.jpg" alt="Clair Obscur: Expedition 33" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">21</span>
+        <span class="name">Clair Obscur: Expedition 33</span>
+        <span class="score">8.5<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/ksp.jpg" alt="Kerbal Space Program" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">22</span>
+        <span class="name">Kerbal Space Program</span>
+        <span class="score">8.3<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/cairn.jpg" alt="Cairn" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">23</span>
+        <span class="name">Cairn</span>
+        <span class="score">8.3<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/division.jpg" alt="Tom Clancy&#x27;s The Division" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">24</span>
+        <span class="name">Tom Clancy&#x27;s The Division</span>
+        <span class="score">8.1<small>/10</small></span>
+      </div>
+    </div>
+    <div class="game">
+      <div class="thumb"><img src="games/bf2042.jpg" alt="Battlefield 2042" loading="lazy"></div>
+      <div class="info">
+        <span class="rank">25</span>
+        <span class="name">Battlefield 2042</span>
+        <span class="score">8.0<small>/10</small></span>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Game images from Steam and Wikimedia Commons. All trademarks belong to their respective owners.
+  </footer>
+
+</body>
+</html>
