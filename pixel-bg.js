@@ -230,11 +230,17 @@ var THEMES = {
       var cw = Math.max(10, Math.min(28, Math.round(sideW * (0.55 + r() * 0.3))));
       var cx = Math.floor(r() * Math.max(1, sideW - cw));
       if (c % 2) cx = W - cw - cx;
-      var cy = Math.floor(H * (0.06 + (c < 2 ? 0 : 0.18) + r() * 0.08));
-      var rows = [[0.35, 0.3], [0.15, 0.62], [0, 1], [0.06, 0.9]];
+      var cy = Math.floor(H * (0.05 + (c < 2 ? 0 : 0.2) + r() * 0.07));
+      // two puffs on top of a flat base, with a shaded bottom edge
+      var rows = [[0.42, 0.16], [0.36, 0.28], [0.22, 0.44], [0.16, 0.6], [0.1, 0.76],
+                  [0.04, 0.9], [0, 1], [0, 1], [0.03, 0.94], [0.08, 0.84]];
       for (var row = 0; row < rows.length; row++) {
         var x0 = cx + Math.floor(cw * rows[row][0]), x1 = x0 + Math.floor(cw * rows[row][1]);
-        for (x = x0; x < x1; x++) put(x, cy + row, row === rows.length - 1 ? cs : cl);
+        for (x = x0; x < x1; x++) put(x, cy + row, row >= rows.length - 2 ? cs : cl);
+      }
+      var px = cx + Math.floor(cw * 0.62), pw = Math.floor(cw * 0.22);
+      for (var pr = 0; pr < 3; pr++) {
+        for (x = px - pr * 2; x < px + pw + pr * 2; x++) put(x, cy + 3 + pr, cl);
       }
     }
 
