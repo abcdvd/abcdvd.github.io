@@ -14,11 +14,21 @@
     body {
       font-family: "Palatino Linotype", Palatino, Georgia, serif;
       color: #333;
-      background: #fff;
+      background: #f8f5f6;
       line-height: 1.7;
       max-width: 720px;
       margin: 0 auto;
       padding: 60px 24px 80px;
+    }
+
+    #bg {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: -1;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
     }
 
     a {
@@ -176,6 +186,8 @@
 </head>
 <body>
 
+  <canvas id="bg" data-theme="soft" aria-hidden="true"></canvas>
+
   <nav class="tabs">
     <a href="./" class="active">Home</a>
     <a href="games.html">Games</a>
@@ -271,6 +283,8 @@
   <footer>
     Last updated: April 2026
   </footer>
+
+  <script src="pixel-bg.js"></script>
 
 </body>
 </html>
