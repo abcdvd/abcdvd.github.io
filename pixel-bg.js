@@ -1,4 +1,4 @@
-// Pixel-art sunset background. Usage: <canvas id="bg" data-theme="vivid|soft"></canvas>
+// Pixel-art sunset background. Usage: <canvas id="bg" data-theme="vivid|forest"></canvas>
 var THEMES = {
   vivid: {
     animate: true,
@@ -9,14 +9,14 @@ var THEMES = {
     far: '#7a3f72', farRim: '#b35a78', near: '#3d2252', nearRim: '#8a3f6a',
     bird: '#2a1838', gold: '#ffd27a', orange: '#f7965a', wave: '#7b5aa6'
   },
-  soft: {
+  forest: {
+    scene: 'forest',
     animate: false,
-    sky: ['#f6f4fa', '#f8f4f7', '#faf3f2', '#fbf2ec', '#fcf0e4'],
-    sea: ['#efedf5', '#eeecf4', '#ecebf3', '#ebeaf2'],
-    star: null, sunTop: '#fdf0de', sunBot: '#fbe6d2',
-    cloudLight: '#fdf7f3', cloudDark: '#f4eaea',
-    far: '#f0e9f0', farRim: '#f4e8ec', near: '#ebe5ee', nearRim: '#f1e5ea',
-    bird: '#ddd5e0', gold: '#f9efe2', orange: '#f4eae6', wave: '#e8e6f0'
+    sky: ['#f6f3ea', '#f6f3ea'],
+    cloud: '#fffefb', cloudShade: '#ebe7dc',
+    farHill: '#e6ecdc', nearHill: '#d9e4ce', hillRim: '#eef2e6',
+    farTree: '#cad8c0', treeLight: '#adc5a3', treeDark: '#98b391', trunk: '#c8b59c',
+    flowers: ['#f1cfd4', '#f4e2a9', '#ffffff'], bird: '#cbc5b6'
   }
 };
 
@@ -30,7 +30,7 @@ var THEMES = {
 
   function hex(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
   var SKY = P.sky.map(hex);
-  var SEA = P.sea.map(hex);
+  var SEA = (P.sea || []).map(hex);
   var BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
   function rng(seed) {
@@ -161,6 +161,93 @@ var THEMES = {
     ctx.putImageData(img, 0, 0);
   }
 
+
+  // Calm scene for text pages: hills, pines and clouds on both sides, centre left empty.
+  function drawForest(vw, scale) {
+    var x, y, r = rng(21);
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) put(x, y, dither(SKY, y / H, x, y));
+
+    var sideW = Math.max(Math.round((vw - 820) / 2 / scale), Math.round(W * 0.14));
+    function edge(x, k) {
+      var d = Math.min(x, W - 1 - x), span = sideW * k;
+      var t = d >= span ? 0 : 1 - d / span;
+      return t * t * (3 - 2 * t);
+    }
+    function inSide(x) { return x < sideW || x >= W - sideW; }
+
+    // hills along the bottom, tallest at the edges and fading out toward the centre
+    var farTop = [], nearTop = [];
+    for (x = 0; x < W; x++) {
+      farTop[x] = H - Math.round(H * (0.34 * edge(x, 1.4) + 0.03 * edge(x, 1.4) * ridge(x / W * 9, 2, [1, 2.7])));
+      nearTop[x] = H - Math.round(H * (0.2 * edge(x, 1.25) + 0.02 * edge(x, 1.25) * ridge(x / W * 13, 5, [1, 3.3])));
+    }
+    var farC = hex(P.farHill), nearC = hex(P.nearHill), rim = hex(P.hillRim);
+    for (x = 0; x < W; x++) {
+      for (y = farTop[x]; y < H; y++) put(x, y, farC);
+      for (y = nearTop[x]; y < H; y++) put(x, y, y === nearTop[x] ? rim : nearC);
+    }
+
+    // pine trees
+    var trees = [];
+    function plant(count, onTop, minH, maxH, far) {
+      for (var i = 0; i < count; i++) {
+        var left = i % 2 === 0;
+        var tx = Math.floor(r() * sideW * 0.92);
+        if (!left) tx = W - 1 - tx;
+        if (edge(tx, 1) < 0.15) continue;
+        var th = Math.round(H * (minH + r() * (maxH - minH)) * (0.6 + 0.4 * edge(tx, 1)));
+        trees.push({ x: tx, base: onTop[tx] + 1 + Math.floor(r() * 3), h: Math.max(5, th), far: far });
+      }
+    }
+    plant(Math.round(sideW / 3), farTop, 0.05, 0.09, true);
+    plant(Math.round(sideW / 4.5), nearTop, 0.08, 0.16, false);
+    trees.sort(function (a, b) { return a.base - b.base; });
+    var farT = hex(P.farTree), lightT = hex(P.treeLight), darkT = hex(P.treeDark), trunk = hex(P.trunk);
+    trees.forEach(function (t) {
+      var trunkH = Math.max(1, Math.round(t.h * 0.15));
+      for (y = t.base - trunkH; y <= t.base; y++) put(t.x, y, t.far ? farT : trunk);
+      var ch = t.h - trunkH, wMax = Math.max(2, Math.round(t.h * 0.28)), tier = Math.max(3, Math.round(ch / 3));
+      for (var j = 0; j < ch; j++) {
+        var k = 1 - j / ch;
+        var hw = Math.round(wMax * k * (0.7 + 0.3 * ((j % tier) === 0 ? 0 : 1 - (j % tier) / tier)) + (j % tier === 0 && j > 0 ? 1 : 0));
+        hw = Math.max(0, Math.min(hw, Math.round(wMax * k) + 1));
+        var yy = t.base - trunkH - j;
+        for (x = t.x - hw; x <= t.x + hw; x++) put(x, yy, t.far ? farT : (x <= t.x ? lightT : darkT));
+      }
+    });
+
+    // small flowers on the near hills
+    var fl = P.flowers.map(hex);
+    for (var f = 0; f < sideW * 1.2; f++) {
+      x = Math.floor(r() * W);
+      if (!inSide(x) || H - nearTop[x] < 4) continue;
+      put(x, nearTop[x] + 2 + Math.floor(r() * Math.min(10, H - nearTop[x] - 2)), fl[Math.floor(r() * fl.length)]);
+    }
+
+    // clouds in the upper corners
+    var cl = hex(P.cloud), cs = hex(P.cloudShade);
+    for (var c = 0; c < 4; c++) {
+      var cw = Math.max(10, Math.min(28, Math.round(sideW * (0.55 + r() * 0.3))));
+      var cx = Math.floor(r() * Math.max(1, sideW - cw));
+      if (c % 2) cx = W - cw - cx;
+      var cy = Math.floor(H * (0.06 + (c < 2 ? 0 : 0.18) + r() * 0.08));
+      var rows = [[0.35, 0.3], [0.15, 0.62], [0, 1], [0.06, 0.9]];
+      for (var row = 0; row < rows.length; row++) {
+        var x0 = cx + Math.floor(cw * rows[row][0]), x1 = x0 + Math.floor(cw * rows[row][1]);
+        for (x = x0; x < x1; x++) put(x, cy + row, row === rows.length - 1 ? cs : cl);
+      }
+    }
+
+    // a few birds
+    var bird = hex(P.bird);
+    for (var bI = 0; bI < 4; bI++) {
+      var bx = Math.floor(sideW * (0.3 + r() * 0.5)), by = Math.floor(H * (0.12 + r() * 0.25));
+      if (bI % 2) bx = W - 1 - bx;
+      put(bx - 1, by - 1, bird); put(bx, by, bird); put(bx + 1, by - 1, bird);
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
   function setup() {
     var vw = window.innerWidth, vh = window.innerHeight;
     var scale = Math.max(4, Math.round(vw / 240));
@@ -170,6 +257,7 @@ var THEMES = {
     canvas.height = H;
     img = ctx.createImageData(W, H);
     buf = img.data;
+    if (P.scene === 'forest') { drawForest(vw, scale); return; }
     horizon = Math.round(H * 0.5);
     sunR = Math.max(6, Math.round(Math.min(W, H) * 0.13));
     sunX = Math.round(W / 2);
@@ -187,7 +275,7 @@ var THEMES = {
   window.addEventListener('resize', function () { clearTimeout(timer); timer = setTimeout(onResize, 150); });
   onResize();
 
-  if (!reduce) {
+  if (!reduce && P.scene !== 'forest') {
     setInterval(function () {
       if (document.hidden) return;
       frame = (frame + 1) % 6;
