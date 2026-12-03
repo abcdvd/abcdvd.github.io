@@ -267,6 +267,8 @@ var THEMES = {
   var night = null, nightShoot = null;
   var COLUMN_HALF = 380; // css px from the centre that stays clear for the text
 
+  function scrollTop() { return window.pageYOffset || document.documentElement.scrollTop || 0; }
+
   function smooth(a, b, x) {
     var t = Math.max(0, Math.min(1, (x - a) / (b - a)));
     return t * t * (3 - 2 * t);
@@ -278,6 +280,9 @@ var THEMES = {
     var vw = window.innerWidth, vh = window.innerHeight;
     canvas.width = Math.round(vw * dpr);
     canvas.height = Math.round(vh * dpr);
+    // the scene covers the whole page so it scrolls with the content
+    var dh = Math.max(document.documentElement.scrollHeight, vh);
+    var ls = Math.min(dpr, 8000 / dh); // keep the pre-rendered layer within canvas size limits
     var r = rng(42), cx = vw / 2;
     // how visible things are at a given x: low over the text column, full at the sides
     var narrow = vw < 2 * COLUMN_HALF + 160;
@@ -288,28 +293,30 @@ var THEMES = {
 
     // static layer: sky gradient + milky way
     var layer = document.createElement('canvas');
-    layer.width = canvas.width; layer.height = canvas.height;
+    layer.width = Math.round(vw * ls); layer.height = Math.round(dh * ls);
     var g = layer.getContext('2d');
-    g.scale(dpr, dpr);
-    var sky = g.createLinearGradient(0, 0, 0, vh);
+    g.scale(ls, ls);
+    var sky = g.createLinearGradient(0, 0, 0, dh);
     if (light) {
       sky.addColorStop(0, '#c4d8f0'); sky.addColorStop(0.55, '#e3eaf4'); sky.addColorStop(1, '#f6f1e9');
     } else {
       sky.addColorStop(0, '#080c1a'); sky.addColorStop(1, '#121833');
     }
-    g.fillStyle = sky; g.fillRect(0, 0, vw, vh);
+    g.fillStyle = sky; g.fillRect(0, 0, vw, dh);
 
     var mw = document.createElement('canvas');
-    mw.width = canvas.width; mw.height = canvas.height;
+    mw.width = layer.width; mw.height = layer.height;
     var m = mw.getContext('2d');
-    m.scale(dpr, dpr);
+    m.scale(ls, ls);
     m.globalCompositeOperation = light ? 'source-over' : 'lighter';
-    var x0 = -vw * 0.05, y0 = vh * 1.0, x1 = vw * 1.05, y1 = 0;
+    var x0 = -vw * 0.05, y0 = dh, x1 = vw * 1.05, y1 = 0;
+    // keep the haze density per screen the same however long the page is
+    var pages = Math.sqrt((x1 - x0) * (x1 - x0) + dh * dh) / Math.sqrt((x1 - x0) * (x1 - x0) + vh * vh);
     var band = Math.max(vw, vh) * 0.11;
     // light mode: a pastel haze along the same diagonal instead of the milky way
     var tints = light ? ['255,255,255', '255,222,200', '222,214,250', '255,240,225']
                       : ['120,100,200', '90,110,210', '170,120,200', '110,130,220'];
-    for (var i = 0; i < 260; i++) {
+    for (var i = 0; i < 260 * pages; i++) {
       var t = r(), off = (r() + r() + r() - 1.5) * band;
       var bx = x0 + (x1 - x0) * t - off * 0.5, by = y0 + (y1 - y0) * t - off * 0.85;
       var rad = band * (0.35 + r() * 0.9);
@@ -320,7 +327,7 @@ var THEMES = {
     }
     // darker dust lane slightly off the band's centre
     m.globalCompositeOperation = 'source-over';
-    for (var j = 0; !light && j < 90; j++) {
+    for (var j = 0; !light && j < 90 * pages; j++) {
       var tt = r(), o2 = (r() - 0.5) * band * 0.5 + band * 0.12;
       var dx = x0 + (x1 - x0) * tt - o2 * 0.5, dy = y0 + (y1 - y0) * tt - o2 * 0.85;
       var dr = band * (0.15 + r() * 0.3);
@@ -340,10 +347,10 @@ var THEMES = {
       hole.addColorStop(Math.min(1, 1 - a1), 'rgba(0,0,0,0.92)');
       hole.addColorStop(Math.min(1, 1 - a0), 'rgba(0,0,0,0)');
       hole.addColorStop(1, 'rgba(0,0,0,0)');
-      m.fillStyle = hole; m.fillRect(0, 0, vw, vh);
+      m.fillStyle = hole; m.fillRect(0, 0, vw, dh);
     } else {
       m.globalCompositeOperation = 'destination-out';
-      m.fillStyle = 'rgba(0,0,0,0.55)'; m.fillRect(0, 0, vw, vh);
+      m.fillStyle = 'rgba(0,0,0,0.55)'; m.fillRect(0, 0, vw, dh);
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(mw, 0, 0);
@@ -352,10 +359,10 @@ var THEMES = {
     // dark: stars / light: soft sparkles
     var colors = light ? ['226,170,92', '150,138,222', '255,255,255', '118,166,228']
                        : ['255,255,255', '214,228,255', '255,236,204', '232,220,255'];
-    var stars = [], count = Math.round(vw * vh / (light ? 3200 : 1100));
+    var stars = [], count = Math.round(vw * dh / (light ? 3200 : 1100));
     var lx = x1 - x0, ly = y1 - y0, len = Math.sqrt(lx * lx + ly * ly);
     for (var tries = 0; stars.length < count && tries < count * 8; tries++) {
-      var sx = r() * vw, sy = r() * vh;
+      var sx = r() * vw, sy = r() * dh;
       var d = ((sx - x0) * ly - (sy - y0) * lx) / len;
       var inBand = Math.exp(-(d / band) * (d / band));
       var v = vis(sx);
@@ -370,7 +377,7 @@ var THEMES = {
         depth: r() < 0.5 ? 0.3 : 0.55 + r() * 0.4
       });
     }
-    night = { layer: layer, stars: stars, light: light, dpr: dpr, vw: vw, vh: vh, vis: vis,
+    night = { layer: layer, stars: stars, light: light, dpr: dpr, ls: ls, vw: vw, vh: vh, dh: dh, vis: vis,
               flocks: [], plane: null, nextFlock: 0, nextPlane: 0, started: false };
   }
 
@@ -399,13 +406,13 @@ var THEMES = {
       });
     }
     var startX = initial ? (fromLeft ? n.vw * 0.12 : n.vw * 0.88) : (fromLeft ? -80 : n.vw + 80);
-    n.flocks.push({ x0: startX, y: n.vh * (0.12 + Math.random() * 0.6), dir: dir,
+    n.flocks.push({ x0: startX, y: scrollTop() + n.vh * (0.12 + Math.random() * 0.6), dir: dir,
                     speed: 18 + Math.random() * 14, t0: t, birds: birds, bob: Math.random() * 6.3 });
   }
 
   function spawnPlane(n, t) {
     var fromLeft = Math.random() < 0.5;
-    n.plane = { x0: fromLeft ? -40 : n.vw + 40, y0: n.vh * (0.05 + Math.random() * 0.12),
+    n.plane = { x0: fromLeft ? -40 : n.vw + 40, y0: scrollTop() + n.vh * (0.05 + Math.random() * 0.12),
                 dir: fromLeft ? 1 : -1, speed: 34 + Math.random() * 10, climb: -0.02 - Math.random() * 0.03, t0: t };
   }
 
@@ -479,12 +486,14 @@ var THEMES = {
   function drawNight(t) {
     if (!night) return;
     var n = night;
+    var sy = Math.max(0, Math.min(scrollTop(), n.dh - n.vh));
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(n.layer, 0, 0);
-    ctx.setTransform(n.dpr, 0, 0, n.dpr, 0, 0);
+    ctx.drawImage(n.layer, 0, sy * n.ls, n.layer.width, n.vh * n.ls, 0, 0, canvas.width, canvas.height);
+    ctx.setTransform(n.dpr, 0, 0, n.dpr, 0, -sy * n.dpr); // draw in page coordinates
     if (n.light) drawFliers(n, t);
     for (var k = 0; k < n.stars.length; k++) {
       var s = n.stars[k];
+      if (s.y < sy - 20 || s.y > sy + n.vh + 20) continue;
       var tw = reduce ? 1 : 0.5 + 0.5 * Math.sin(t * s.speed + s.phase);
       var a = s.base * (1 - s.depth * (1 - tw)) * s.v;
       if (a < 0.02) continue;
@@ -532,7 +541,7 @@ var THEMES = {
         nightShoot = {
           t0: t, dur: 0.9,
           x: fromLeft ? side * (0.1 + Math.random() * 0.4) : vw - side * (0.1 + Math.random() * 0.4),
-          y: vh * (0.05 + Math.random() * 0.25),
+          y: scrollTop() + vh * (0.05 + Math.random() * 0.25),
           dx: (fromLeft ? 1 : -1) * side * 0.6, dy: vh * 0.15
         };
       }
@@ -576,6 +585,20 @@ var THEMES = {
       nightShoot = null;
       setup();
     };
+  }
+  if (P.scene === 'night') {
+    var pending = false;
+    window.addEventListener('scroll', function () {
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(function () { pending = false; drawNight(performance.now() / 1000); });
+    }, { passive: true });
+    // rebuild when the page height changes (fonts/images loading)
+    if (window.ResizeObserver) {
+      new ResizeObserver(function () {
+        if (night && Math.abs(Math.max(document.documentElement.scrollHeight, window.innerHeight) - night.dh) > 40) setup();
+      }).observe(document.body);
+    }
   }
   if (!reduce && P.scene === 'night') startNight();
   if (!reduce && !P.scene) {
