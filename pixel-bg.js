@@ -370,42 +370,8 @@ var THEMES = {
         depth: r() < 0.5 ? 0.3 : 0.55 + r() * 0.4
       });
     }
-    // light mode: clouds drifting slowly at the sides
-    var clouds = [];
-    if (light) {
-      var sideW = narrow ? vw * 0.5 : vw / 2 - COLUMN_HALF;
-      for (var c = 0; c < 6; c++) {
-        var cw = Math.min(260, Math.max(120, sideW * (0.6 + r() * 0.4)));
-        var spr = makeCloud(cw, dpr, r);
-        var left = c % 2 === 0;
-        var baseX = left ? sideW * (0.15 + r() * 0.5) - cw * 0.35 : vw - sideW * (0.15 + r() * 0.5) - cw * 0.65;
-        clouds.push({ spr: spr, w: cw, h: cw * 0.5, x: baseX, y: vh * (0.06 + (c >> 1) * 0.3 + r() * 0.12),
-                      amp: 12 + r() * 18, speed: 0.04 + r() * 0.05, phase: r() * 6.3 });
-      }
-    }
-    night = { layer: layer, stars: stars, clouds: clouds, light: light, dpr: dpr, vw: vw, vh: vh, vis: vis };
-  }
-
-  function makeCloud(w, dpr, r) {
-    var h = w * 0.5, c = document.createElement('canvas');
-    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
-    var g = c.getContext('2d');
-    g.scale(dpr, dpr);
-    for (var i = 0; i < 14; i++) {
-      var bx = w * (0.18 + r() * 0.64), by = h * (0.45 + r() * 0.25) - Math.sin((bx / w) * Math.PI) * h * 0.18;
-      var br = h * (0.18 + r() * 0.2);
-      var gr = g.createRadialGradient(bx, by, 0, bx, by, br);
-      gr.addColorStop(0, 'rgba(255,255,255,0.95)');
-      gr.addColorStop(0.6, 'rgba(255,255,255,0.75)');
-      gr.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = gr; g.fillRect(bx - br, by - br, br * 2, br * 2);
-    }
-    g.globalCompositeOperation = 'source-atop';
-    var sh = g.createLinearGradient(0, h * 0.35, 0, h);
-    sh.addColorStop(0, 'rgba(170,186,216,0)');
-    sh.addColorStop(1, 'rgba(170,186,216,0.45)');
-    g.fillStyle = sh; g.fillRect(0, 0, w, h);
-    return c;
+    night = { layer: layer, stars: stars, light: light, dpr: dpr, vw: vw, vh: vh, vis: vis,
+              flocks: [], plane: null, nextFlock: 0, nextPlane: 0, started: false };
   }
 
   function sparkle(x, y, size, color, a) {
@@ -419,19 +385,104 @@ var THEMES = {
     ctx.fill();
   }
 
+  // ---- light mode: birds and the odd aeroplane crossing the sky ----
+  function spawnFlock(n, t, initial) {
+    var fromLeft = Math.random() < 0.5, dir = fromLeft ? 1 : -1;
+    var count = 3 + Math.floor(Math.random() * 5), birds = [];
+    for (var i = 0; i < count; i++) {
+      var row = Math.ceil(i / 2), side = i % 2 ? 1 : -1;
+      birds.push({
+        bx: -dir * row * (18 + Math.random() * 10),            // V formation behind the leader
+        by: side * row * (11 + Math.random() * 6) + (Math.random() - 0.5) * 5,
+        size: 6 + Math.random() * 3,
+        flap: 4.5 + Math.random() * 2, ph: Math.random() * 6.3
+      });
+    }
+    var startX = initial ? (fromLeft ? n.vw * 0.12 : n.vw * 0.88) : (fromLeft ? -80 : n.vw + 80);
+    n.flocks.push({ x0: startX, y: n.vh * (0.12 + Math.random() * 0.6), dir: dir,
+                    speed: 18 + Math.random() * 14, t0: t, birds: birds, bob: Math.random() * 6.3 });
+  }
+
+  function spawnPlane(n, t) {
+    var fromLeft = Math.random() < 0.5;
+    n.plane = { x0: fromLeft ? -40 : n.vw + 40, y0: n.vh * (0.05 + Math.random() * 0.12),
+                dir: fromLeft ? 1 : -1, speed: 34 + Math.random() * 10, climb: -0.02 - Math.random() * 0.03, t0: t };
+  }
+
+  function drawBird(x, y, s, flap, a) {
+    var w = Math.sin(flap);             // -1..1 wing beat
+    var tipY = y - s * (0.15 + 0.55 * w);
+    ctx.strokeStyle = 'rgba(62,72,98,' + a + ')';
+    ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - s, tipY);
+    ctx.quadraticCurveTo(x - s * 0.45, y - s * 0.35 * (1 - w), x, y);
+    ctx.quadraticCurveTo(x + s * 0.45, y - s * 0.35 * (1 - w), x + s, tipY);
+    ctx.stroke();
+  }
+
+  function drawFliers(n, t) {
+    if (!n.started) {
+      n.started = true;
+      spawnFlock(n, t, true);
+      n.nextFlock = t + 10 + Math.random() * 10;
+      n.nextPlane = t + 6 + Math.random() * 8;
+    }
+    if (!reduce) {
+      if (t > n.nextFlock && n.flocks.length < 2) { spawnFlock(n, t, false); n.nextFlock = t + 14 + Math.random() * 16; }
+      if (t > n.nextPlane && !n.plane) { spawnPlane(n, t); n.nextPlane = t + 45 + Math.random() * 35; }
+    }
+    var el = reduce ? 0 : 1;
+
+    // aeroplane with a fading contrail
+    if (n.plane) {
+      var p = n.plane, d = (t - p.t0) * p.speed * el;
+      var px = p.x0 + p.dir * d, py = p.y0 + p.climb * d;
+      if ((p.dir > 0 && px > n.vw + 60) || (p.dir < 0 && px < -60)) n.plane = null;
+      else {
+        var va = 0.3 + 0.7 * n.vis(px);
+        var len = Math.min(d, 460);
+        var tx = px - p.dir * len, ty = py - p.climb * len;
+        for (var off = -1.6; off <= 1.6; off += 3.2) {
+          var cg = ctx.createLinearGradient(tx, ty, px, py);
+          cg.addColorStop(0, 'rgba(255,255,255,0)');
+          cg.addColorStop(1, 'rgba(255,255,255,' + 0.85 * va + ')');
+          ctx.strokeStyle = cg; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(tx, ty + off); ctx.lineTo(px - p.dir * 8, py + off); ctx.stroke();
+        }
+        ctx.save();
+        ctx.translate(px, py); ctx.scale(p.dir * 1.35, 1.35); ctx.rotate(Math.atan(p.climb));
+        ctx.fillStyle = 'rgba(70,82,112,' + 0.75 * va + ')';
+        ctx.beginPath();                        // fuselage
+        ctx.ellipse(0, 0, 8, 1.4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath();                        // wings
+        ctx.moveTo(1.5, 0); ctx.lineTo(-3, -6); ctx.lineTo(-4.5, -6); ctx.lineTo(-2, 0);
+        ctx.lineTo(-4.5, 6); ctx.lineTo(-3, 6); ctx.closePath(); ctx.fill();
+        ctx.beginPath();                        // tail
+        ctx.moveTo(-6, 0); ctx.lineTo(-8.5, -3.5); ctx.lineTo(-9, -3.5); ctx.lineTo(-8, 0); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // bird flocks
+    for (var f = n.flocks.length - 1; f >= 0; f--) {
+      var fl = n.flocks[f], dist = (t - fl.t0) * fl.speed * el;
+      var lx = fl.x0 + fl.dir * dist, ly = fl.y + Math.sin(t * 0.5 + fl.bob) * 6 * el;
+      if ((fl.dir > 0 && lx > n.vw + 200) || (fl.dir < 0 && lx < -200)) { n.flocks.splice(f, 1); continue; }
+      for (var b = 0; b < fl.birds.length; b++) {
+        var bd = fl.birds[b], x = lx + bd.bx, y = ly + bd.by + Math.sin(t * 0.9 + bd.ph) * 2 * el;
+        drawBird(x, y, bd.size, t * bd.flap * el + bd.ph, 0.7 * (0.12 + 0.88 * n.vis(x)));
+      }
+    }
+  }
+
   function drawNight(t) {
     if (!night) return;
     var n = night;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(n.layer, 0, 0);
     ctx.setTransform(n.dpr, 0, 0, n.dpr, 0, 0);
-    for (var q = 0; q < n.clouds.length; q++) {
-      var cl = n.clouds[q];
-      var cxp = cl.x + (reduce ? 0 : Math.sin(t * cl.speed + cl.phase) * cl.amp);
-      ctx.globalAlpha = Math.max(0.12, n.vis(cxp + cl.w / 2)) * 0.9;
-      ctx.drawImage(cl.spr, cxp, cl.y, cl.w, cl.h);
-    }
-    ctx.globalAlpha = 1;
+    if (n.light) drawFliers(n, t);
     for (var k = 0; k < n.stars.length; k++) {
       var s = n.stars[k];
       var tw = reduce ? 1 : 0.5 + 0.5 * Math.sin(t * s.speed + s.phase);
