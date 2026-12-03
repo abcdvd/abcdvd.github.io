@@ -388,12 +388,12 @@ var THEMES = {
   // ---- light mode: birds and the odd aeroplane crossing the sky ----
   function spawnFlock(n, t, initial) {
     var fromLeft = Math.random() < 0.5, dir = fromLeft ? 1 : -1;
-    var count = 3 + Math.floor(Math.random() * 5), birds = [];
+    var count = 2 + Math.floor(Math.random() * 3), birds = [];
     for (var i = 0; i < count; i++) {
       var row = Math.ceil(i / 2), side = i % 2 ? 1 : -1;
       birds.push({
-        bx: -dir * row * (18 + Math.random() * 10),            // V formation behind the leader
-        by: side * row * (11 + Math.random() * 6) + (Math.random() - 0.5) * 5,
+        bx: -dir * row * (34 + Math.random() * 22),            // V formation behind the leader
+        by: side * row * (20 + Math.random() * 14) + (Math.random() - 0.5) * 12,
         size: 6 + Math.random() * 3,
         flap: 4.5 + Math.random() * 2, ph: Math.random() * 6.3
       });
@@ -425,11 +425,11 @@ var THEMES = {
     if (!n.started) {
       n.started = true;
       spawnFlock(n, t, true);
-      n.nextFlock = t + 10 + Math.random() * 10;
+      n.nextFlock = t + 40 + Math.random() * 30;
       n.nextPlane = t + 6 + Math.random() * 8;
     }
     if (!reduce) {
-      if (t > n.nextFlock && n.flocks.length < 2) { spawnFlock(n, t, false); n.nextFlock = t + 14 + Math.random() * 16; }
+      if (t > n.nextFlock && n.flocks.length < 1) { spawnFlock(n, t, false); n.nextFlock = t + 45 + Math.random() * 35; }
       if (t > n.nextPlane && !n.plane) { spawnPlane(n, t); n.nextPlane = t + 45 + Math.random() * 35; }
     }
     var el = reduce ? 0 : 1;
