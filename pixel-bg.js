@@ -1,4 +1,4 @@
-// Pixel-art sunset background. Usage: <canvas id="bg" data-theme="vivid|forest"></canvas>
+// Pixel-art sunset background. Usage: <canvas id="bg" data-theme="vivid|forest|night"></canvas>
 var THEMES = {
   vivid: {
     animate: true,
@@ -17,6 +17,13 @@ var THEMES = {
     farHill: '#e6ecdc', nearHill: '#d9e4ce', hillRim: '#eef2e6',
     farTree: '#cad8c0', treeLight: '#adc5a3', treeDark: '#98b391', trunk: '#c8b59c',
     flowers: ['#f1cfd4', '#f4e2a9', '#ffffff'], bird: '#cbc5b6'
+  },
+  night: {
+    scene: 'night',
+    animate: true,
+    sky: ['#090d1b', '#0c1123', '#10152b', '#141a33'],
+    milky: ['#141a33', '#1b2041', '#25284e', '#322f5b', '#433a69', '#574a78'],
+    stars: ['#ffffff', '#d6e4ff', '#ffeccc', '#e8dcff']
   }
 };
 
@@ -254,6 +261,109 @@ var THEMES = {
     ctx.putImageData(img, 0, 0);
   }
 
+
+  // Night sky: a diagonal milky way (dimmed behind the text column) and twinkling stars.
+  var nightStars = [], nightShoot = null;
+  function drawNightStatic(vw, scale) {
+    var x, y, r = rng(42);
+    var MW = P.milky.map(hex);
+    var colHalf = Math.min(W * 0.5, 440 / scale), cx = W / 2;
+    // band from bottom-left to top-right
+    var x0 = 0, y0 = H * 0.95, x1 = W, y1 = H * 0.05;
+    var lx = x1 - x0, ly = y1 - y0, len = Math.sqrt(lx * lx + ly * ly);
+    var bw = Math.max(H, W * 0.5) * 0.16;
+    for (y = 0; y < H; y++) {
+      for (x = 0; x < W; x++) {
+        var d = ((x - x0) * ly - (y - y0) * lx) / len;
+        var along = ((x - x0) * lx + (y - y0) * ly) / len;
+        var n = 0.6 + 0.25 * Math.sin(along * 0.11 + d * 0.07) + 0.15 * Math.sin(along * 0.29 - d * 0.21 + 1.3);
+        var core = Math.exp(-(d / bw) * (d / bw));
+        var dust = Math.exp(-((d - bw * 0.15) / (bw * 0.18)) * ((d - bw * 0.15) / (bw * 0.18))) * (0.5 + 0.5 * Math.sin(along * 0.05));
+        var side = Math.min(1, Math.abs(x - cx) / colHalf);
+        var dim = 0.35 + 0.65 * side * side;
+        var t = Math.max(0, Math.min(1, (core * n - dust * 0.35) * dim));
+        var skyC = dither(SKY, y / H, x, y);
+        MW[0] = skyC; // milky way fades into the local sky colour
+        put(x, y, t > 0.02 ? dither(MW, t, x, y) : skyC);
+      }
+    }
+    staticScene = new Uint8ClampedArray(buf);
+
+    // stars, denser inside the milky way
+    var SC = P.stars.map(hex);
+    nightStars = [];
+    var target = Math.round(W * H * 0.014);
+    for (var tries = 0; nightStars.length < target && tries < target * 6; tries++) {
+      x = Math.floor(r() * W); y = Math.floor(r() * H);
+      var dd = ((x - x0) * ly - (y - y0) * lx) / len;
+      var inBand = Math.exp(-(dd / bw) * (dd / bw));
+      if (r() > 0.35 + 0.65 * inBand) continue;
+      var big = r() < 0.06;
+      nightStars.push({
+        x: x, y: y, c: SC[Math.floor(r() * SC.length)],
+        base: big ? 0.9 + r() * 0.1 : 0.35 + r() * 0.55,
+        big: big,
+        speed: 0.6 + r() * 1.8,
+        phase: r() * Math.PI * 2,
+        depth: r() < 0.5 ? 0.25 : 0.5 + r() * 0.45
+      });
+    }
+  }
+
+  function blend(x, y, c, a) {
+    if (x < 0 || y < 0 || x >= W || y >= H || a <= 0) return;
+    var i = (y * W + x) * 4;
+    buf[i] += (c[0] - buf[i]) * a; buf[i + 1] += (c[1] - buf[i + 1]) * a; buf[i + 2] += (c[2] - buf[i + 2]) * a;
+  }
+
+  function drawNightFrame(t) {
+    buf.set(staticScene);
+    for (var k = 0; k < nightStars.length; k++) {
+      var s = nightStars[k];
+      var tw = reduce ? 1 : 0.5 + 0.5 * Math.sin(t * s.speed + s.phase);
+      var a = s.base * (1 - s.depth * (1 - tw));
+      blend(s.x, s.y, s.c, a);
+      if (s.big) {
+        var arm = a * 0.45;
+        blend(s.x - 1, s.y, s.c, arm); blend(s.x + 1, s.y, s.c, arm);
+        blend(s.x, s.y - 1, s.c, arm); blend(s.x, s.y + 1, s.c, arm);
+      }
+    }
+    // an occasional shooting star
+    if (nightShoot) {
+      var p = (t - nightShoot.t0) / nightShoot.dur;
+      if (p >= 1) nightShoot = null;
+      else {
+        var hx = nightShoot.x + nightShoot.dx * p, hy = nightShoot.y + nightShoot.dy * p;
+        for (var j = 0; j < 10; j++) {
+          blend(Math.round(hx - nightShoot.dx * 0.03 * j), Math.round(hy - nightShoot.dy * 0.03 * j), [255, 255, 255], (1 - j / 10) * Math.sin(p * Math.PI));
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  function startNight() {
+    var last = 0;
+    function loop(ms) {
+      requestAnimationFrame(loop);
+      if (document.hidden || ms - last < 90) return;
+      last = ms;
+      var t = ms / 1000;
+      if (!nightShoot && Math.random() < 0.006) {
+        var fromLeft = Math.random() < 0.5;
+        nightShoot = {
+          t0: t, dur: 0.9,
+          x: fromLeft ? W * (0.05 + Math.random() * 0.15) : W * (0.8 + Math.random() * 0.15),
+          y: H * (0.05 + Math.random() * 0.25),
+          dx: (fromLeft ? 1 : -1) * W * 0.12, dy: H * 0.12
+        };
+      }
+      drawNightFrame(t);
+    }
+    requestAnimationFrame(loop);
+  }
+
   function setup() {
     var vw = window.innerWidth, vh = window.innerHeight;
     var scale = Math.max(4, Math.round(vw / 240));
@@ -264,6 +374,7 @@ var THEMES = {
     img = ctx.createImageData(W, H);
     buf = img.data;
     if (P.scene === 'forest') { drawForest(vw, scale); return; }
+    if (P.scene === 'night') { drawNightStatic(vw, scale); drawNightFrame(performance.now() / 1000); return; }
     horizon = Math.round(H * 0.5);
     sunR = Math.max(6, Math.round(Math.min(W, H) * 0.13));
     sunX = Math.round(W / 2);
@@ -281,7 +392,8 @@ var THEMES = {
   window.addEventListener('resize', function () { clearTimeout(timer); timer = setTimeout(onResize, 150); });
   onResize();
 
-  if (!reduce && P.scene !== 'forest') {
+  if (!reduce && P.scene === 'night') startNight();
+  if (!reduce && !P.scene) {
     setInterval(function () {
       if (document.hidden) return;
       frame = (frame + 1) % 6;
