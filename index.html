@@ -4,7 +4,32 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Jaemin Kim</title>
+  <script>
+    // pick light/dark before the page paints: saved choice, else the system setting
+    (function () {
+      var m;
+      try { m = localStorage.getItem('mode'); } catch (e) {}
+      if (m !== 'light' && m !== 'dark') {
+        m = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      }
+      document.documentElement.setAttribute('data-mode', m);
+    })();
+  </script>
   <style>
+    :root {
+      --bg: #0d1224; --text: #d9dce6; --link: #a9c1ff; --nav: #7f88a0; --nav-active: #eef0f6;
+      --sub: #9aa3b8; --rule: rgba(255, 255, 255, 0.14); --rule-soft: rgba(255, 255, 255, 0.1);
+      --authors: #aab2c5; --muted: #8a93aa; --award: #ffbf7a; --faint: #6f7890;
+      color-scheme: dark;
+    }
+
+    :root[data-mode="light"] {
+      --bg: #eef1f6; --text: #2c3140; --link: #2f5d9b; --nav: #8a91a0; --nav-active: #2c3140;
+      --sub: #5d6575; --rule: rgba(40, 50, 80, 0.15); --rule-soft: rgba(40, 50, 80, 0.1);
+      --authors: #555d6e; --muted: #7d8596; --award: #c0582f; --faint: #9aa1ae;
+      color-scheme: light;
+    }
+
     * {
       margin: 0;
       padding: 0;
@@ -13,8 +38,8 @@
 
     body {
       font-family: "Palatino Linotype", Palatino, Georgia, serif;
-      color: #d9dce6;
-      background: #0d1224;
+      color: var(--text);
+      background: var(--bg);
       line-height: 1.7;
       max-width: 720px;
       margin: 0 auto;
@@ -30,7 +55,7 @@
     }
 
     a {
-      color: #a9c1ff;
+      color: var(--link);
       text-decoration: none;
     }
 
@@ -43,17 +68,36 @@
     }
 
     nav.tabs {
+      display: flex;
+      align-items: center;
       font-size: 14px;
       margin-bottom: 32px;
     }
 
+    .mode-toggle {
+      margin-left: auto;
+      background: none;
+      border: 1px solid var(--rule);
+      border-radius: 999px;
+      color: var(--nav);
+      font: inherit;
+      font-size: 13px;
+      padding: 2px 12px;
+      cursor: pointer;
+    }
+
+    .mode-toggle:hover {
+      color: var(--nav-active);
+      border-color: var(--nav);
+    }
+
     nav.tabs a {
       margin-right: 16px;
-      color: #7f88a0;
+      color: var(--nav);
     }
 
     nav.tabs a.active {
-      color: #eef0f6;
+      color: var(--nav-active);
       font-weight: 600;
     }
 
@@ -65,7 +109,7 @@
 
     header p {
       font-size: 15px;
-      color: #9aa3b8;
+      color: var(--sub);
     }
 
     .profile {
@@ -114,7 +158,7 @@
       font-weight: 600;
       margin-bottom: 16px;
       padding-bottom: 4px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      border-bottom: 1px solid var(--rule);
     }
 
     .publication {
@@ -127,18 +171,18 @@
     }
 
     .publication .authors {
-      color: #aab2c5;
+      color: var(--authors);
       font-size: 14px;
     }
 
     .publication .venue {
-      color: #8a93aa;
+      color: var(--muted);
       font-size: 14px;
       font-style: italic;
     }
 
     .publication .award {
-      color: #ffbf7a;
+      color: var(--award);
       font-size: 14px;
       font-weight: 600;
     }
@@ -153,7 +197,7 @@
     }
 
     .experience-item .period {
-      color: #8a93aa;
+      color: var(--muted);
       font-size: 14px;
     }
 
@@ -163,7 +207,7 @@
     }
 
     .news-item .date {
-      color: #8a93aa;
+      color: var(--muted);
       margin-right: 8px;
       font-variant-numeric: tabular-nums;
     }
@@ -171,9 +215,9 @@
     footer {
       margin-top: 60px;
       padding-top: 16px;
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      border-top: 1px solid var(--rule-soft);
       font-size: 13px;
-      color: #6f7890;
+      color: var(--faint);
     }
 
     @media (max-width: 600px) {
@@ -197,6 +241,7 @@
   <nav class="tabs">
     <a href="./" class="active">Home</a>
     <a href="games.html">Games</a>
+    <button class="mode-toggle" type="button" aria-label="Toggle light and dark mode"></button>
   </nav>
 
   <header>
@@ -289,7 +334,22 @@
     Last updated: April 2026
   </footer>
 
-  <script src="pixel-bg.js?v=5"></script>
+  <script src="pixel-bg.js?v=6"></script>
+  <script>
+    (function () {
+      var btn = document.querySelector('.mode-toggle');
+      function label() {
+        btn.textContent = document.documentElement.getAttribute('data-mode') === 'light' ? '☾ Dark' : '☀ Light';
+      }
+      btn.addEventListener('click', function () {
+        var next = document.documentElement.getAttribute('data-mode') === 'light' ? 'dark' : 'light';
+        if (window.setSkyMode) window.setSkyMode(next);
+        else document.documentElement.setAttribute('data-mode', next);
+        label();
+      });
+      label();
+    })();
+  </script>
 
 </body>
 </html>

@@ -1,4 +1,4 @@
-// Pixel-art sunset background. Usage: <canvas id="bg" data-theme="vivid|forest|night"></canvas>
+// Pixel-art sunset background. Usage: <canvas id="bg" data-theme="vivid|forest|night"; night follows <html data-mode="dark|light">></canvas>
 var THEMES = {
   vivid: {
     animate: true,
@@ -273,6 +273,7 @@ var THEMES = {
   }
 
   function setupNight() {
+    var light = document.documentElement.getAttribute('data-mode') === 'light';
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     var vw = window.innerWidth, vh = window.innerHeight;
     canvas.width = Math.round(vw * dpr);
@@ -291,29 +292,35 @@ var THEMES = {
     var g = layer.getContext('2d');
     g.scale(dpr, dpr);
     var sky = g.createLinearGradient(0, 0, 0, vh);
-    sky.addColorStop(0, '#080c1a'); sky.addColorStop(1, '#121833');
+    if (light) {
+      sky.addColorStop(0, '#c4d8f0'); sky.addColorStop(0.55, '#e3eaf4'); sky.addColorStop(1, '#f6f1e9');
+    } else {
+      sky.addColorStop(0, '#080c1a'); sky.addColorStop(1, '#121833');
+    }
     g.fillStyle = sky; g.fillRect(0, 0, vw, vh);
 
     var mw = document.createElement('canvas');
     mw.width = canvas.width; mw.height = canvas.height;
     var m = mw.getContext('2d');
     m.scale(dpr, dpr);
-    m.globalCompositeOperation = 'lighter';
+    m.globalCompositeOperation = light ? 'source-over' : 'lighter';
     var x0 = -vw * 0.05, y0 = vh * 1.0, x1 = vw * 1.05, y1 = 0;
     var band = Math.max(vw, vh) * 0.11;
-    var tints = ['120,100,200', '90,110,210', '170,120,200', '110,130,220'];
+    // light mode: a pastel haze along the same diagonal instead of the milky way
+    var tints = light ? ['255,255,255', '255,222,200', '222,214,250', '255,240,225']
+                      : ['120,100,200', '90,110,210', '170,120,200', '110,130,220'];
     for (var i = 0; i < 260; i++) {
       var t = r(), off = (r() + r() + r() - 1.5) * band;
       var bx = x0 + (x1 - x0) * t - off * 0.5, by = y0 + (y1 - y0) * t - off * 0.85;
       var rad = band * (0.35 + r() * 0.9);
       var gr = m.createRadialGradient(bx, by, 0, bx, by, rad);
-      gr.addColorStop(0, 'rgba(' + tints[i % tints.length] + ',' + (0.05 + r() * 0.05) + ')');
-      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      gr.addColorStop(0, 'rgba(' + tints[i % tints.length] + ',' + (light ? 0.07 + r() * 0.07 : 0.05 + r() * 0.05) + ')');
+      gr.addColorStop(1, 'rgba(' + tints[i % tints.length] + ',0)'); // fade in the same colour, not toward black
       m.fillStyle = gr; m.fillRect(bx - rad, by - rad, rad * 2, rad * 2);
     }
     // darker dust lane slightly off the band's centre
     m.globalCompositeOperation = 'source-over';
-    for (var j = 0; j < 90; j++) {
+    for (var j = 0; !light && j < 90; j++) {
       var tt = r(), o2 = (r() - 0.5) * band * 0.5 + band * 0.12;
       var dx = x0 + (x1 - x0) * tt - o2 * 0.5, dy = y0 + (y1 - y0) * tt - o2 * 0.85;
       var dr = band * (0.15 + r() * 0.3);
@@ -342,8 +349,10 @@ var THEMES = {
     g.drawImage(mw, 0, 0);
 
     // stars, denser along the milky way, sparse behind the text
-    var colors = ['255,255,255', '214,228,255', '255,236,204', '232,220,255'];
-    var stars = [], count = Math.round(vw * vh / 1100);
+    // dark: stars / light: soft sparkles
+    var colors = light ? ['226,170,92', '150,138,222', '255,255,255', '118,166,228']
+                       : ['255,255,255', '214,228,255', '255,236,204', '232,220,255'];
+    var stars = [], count = Math.round(vw * vh / (light ? 3200 : 1100));
     var lx = x1 - x0, ly = y1 - y0, len = Math.sqrt(lx * lx + ly * ly);
     for (var tries = 0; stars.length < count && tries < count * 8; tries++) {
       var sx = r() * vw, sy = r() * vh;
@@ -354,14 +363,60 @@ var THEMES = {
       var big = r() < 0.05;
       stars.push({
         x: sx, y: sy, v: v,
-        size: big ? 1.3 + r() * 0.6 : 0.45 + r() * 0.75,
+        size: light ? (big ? 2.2 + r() * 1.2 : 0.7 + r() * 0.8) : (big ? 1.3 + r() * 0.6 : 0.45 + r() * 0.75),
         c: colors[Math.floor(r() * colors.length)],
         base: big ? 0.95 : 0.35 + r() * 0.6,
-        big: big, speed: 0.6 + r() * 1.8, phase: r() * Math.PI * 2,
+        big: light ? r() < 0.25 : big, speed: 0.6 + r() * 1.8, phase: r() * Math.PI * 2,
         depth: r() < 0.5 ? 0.3 : 0.55 + r() * 0.4
       });
     }
-    night = { layer: layer, stars: stars, dpr: dpr, vw: vw, vh: vh, vis: vis };
+    // light mode: clouds drifting slowly at the sides
+    var clouds = [];
+    if (light) {
+      var sideW = narrow ? vw * 0.5 : vw / 2 - COLUMN_HALF;
+      for (var c = 0; c < 6; c++) {
+        var cw = Math.min(260, Math.max(120, sideW * (0.6 + r() * 0.4)));
+        var spr = makeCloud(cw, dpr, r);
+        var left = c % 2 === 0;
+        var baseX = left ? sideW * (0.15 + r() * 0.5) - cw * 0.35 : vw - sideW * (0.15 + r() * 0.5) - cw * 0.65;
+        clouds.push({ spr: spr, w: cw, h: cw * 0.5, x: baseX, y: vh * (0.06 + (c >> 1) * 0.3 + r() * 0.12),
+                      amp: 12 + r() * 18, speed: 0.04 + r() * 0.05, phase: r() * 6.3 });
+      }
+    }
+    night = { layer: layer, stars: stars, clouds: clouds, light: light, dpr: dpr, vw: vw, vh: vh, vis: vis };
+  }
+
+  function makeCloud(w, dpr, r) {
+    var h = w * 0.5, c = document.createElement('canvas');
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    var g = c.getContext('2d');
+    g.scale(dpr, dpr);
+    for (var i = 0; i < 14; i++) {
+      var bx = w * (0.18 + r() * 0.64), by = h * (0.45 + r() * 0.25) - Math.sin((bx / w) * Math.PI) * h * 0.18;
+      var br = h * (0.18 + r() * 0.2);
+      var gr = g.createRadialGradient(bx, by, 0, bx, by, br);
+      gr.addColorStop(0, 'rgba(255,255,255,0.95)');
+      gr.addColorStop(0.6, 'rgba(255,255,255,0.75)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(bx - br, by - br, br * 2, br * 2);
+    }
+    g.globalCompositeOperation = 'source-atop';
+    var sh = g.createLinearGradient(0, h * 0.35, 0, h);
+    sh.addColorStop(0, 'rgba(170,186,216,0)');
+    sh.addColorStop(1, 'rgba(170,186,216,0.45)');
+    g.fillStyle = sh; g.fillRect(0, 0, w, h);
+    return c;
+  }
+
+  function sparkle(x, y, size, color, a) {
+    ctx.fillStyle = 'rgba(' + color + ',' + a + ')';
+    ctx.beginPath();
+    ctx.moveTo(x, y - size * 2.2);
+    ctx.quadraticCurveTo(x, y, x + size * 2.2, y);
+    ctx.quadraticCurveTo(x, y, x, y + size * 2.2);
+    ctx.quadraticCurveTo(x, y, x - size * 2.2, y);
+    ctx.quadraticCurveTo(x, y, x, y - size * 2.2);
+    ctx.fill();
   }
 
   function drawNight(t) {
@@ -370,11 +425,23 @@ var THEMES = {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(n.layer, 0, 0);
     ctx.setTransform(n.dpr, 0, 0, n.dpr, 0, 0);
+    for (var q = 0; q < n.clouds.length; q++) {
+      var cl = n.clouds[q];
+      var cxp = cl.x + (reduce ? 0 : Math.sin(t * cl.speed + cl.phase) * cl.amp);
+      ctx.globalAlpha = Math.max(0.12, n.vis(cxp + cl.w / 2)) * 0.9;
+      ctx.drawImage(cl.spr, cxp, cl.y, cl.w, cl.h);
+    }
+    ctx.globalAlpha = 1;
     for (var k = 0; k < n.stars.length; k++) {
       var s = n.stars[k];
       var tw = reduce ? 1 : 0.5 + 0.5 * Math.sin(t * s.speed + s.phase);
       var a = s.base * (1 - s.depth * (1 - tw)) * s.v;
       if (a < 0.02) continue;
+      if (n.light) {
+        if (s.big) sparkle(s.x, s.y, s.size, s.c, a * 0.8);
+        else { ctx.fillStyle = 'rgba(' + s.c + ',' + a * 0.7 + ')'; ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2); ctx.fill(); }
+        continue;
+      }
       if (s.big) {
         var glow = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.size * 5);
         glow.addColorStop(0, 'rgba(' + s.c + ',' + (a * 0.35) + ')');
@@ -408,7 +475,7 @@ var THEMES = {
       if (document.hidden || ms - last < 66) return;
       last = ms;
       var t = ms / 1000;
-      if (!nightShoot && night && Math.random() < 0.004) {
+      if (!nightShoot && night && !night.light && Math.random() < 0.004) {
         var fromLeft = Math.random() < 0.5, vw = night.vw, vh = night.vh;
         var side = Math.max(60, vw / 2 - COLUMN_HALF - 40);
         nightShoot = {
@@ -451,6 +518,14 @@ var THEMES = {
   window.addEventListener('resize', function () { clearTimeout(timer); timer = setTimeout(onResize, 150); });
   onResize();
 
+  if (P.scene === 'night') {
+    window.setSkyMode = function (mode) {
+      document.documentElement.setAttribute('data-mode', mode);
+      try { localStorage.setItem('mode', mode); } catch (e) {}
+      nightShoot = null;
+      setup();
+    };
+  }
   if (!reduce && P.scene === 'night') startNight();
   if (!reduce && !P.scene) {
     setInterval(function () {
