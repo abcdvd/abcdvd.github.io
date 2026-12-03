@@ -262,109 +262,169 @@ var THEMES = {
   }
 
 
-  // Night sky: a diagonal milky way (dimmed behind the text column) and twinkling stars.
-  var nightStars = [], nightShoot = null;
-  function drawNightStatic(vw, scale) {
-    var x, y, r = rng(42);
-    var MW = P.milky.map(hex);
-    var colHalf = Math.min(W * 0.5, 440 / scale), cx = W / 2;
-    // band from bottom-left to top-right
-    var x0 = 0, y0 = H * 0.95, x1 = W, y1 = H * 0.05;
-    var lx = x1 - x0, ly = y1 - y0, len = Math.sqrt(lx * lx + ly * ly);
-    var bw = Math.max(H, W * 0.5) * 0.16;
-    for (y = 0; y < H; y++) {
-      for (x = 0; x < W; x++) {
-        var d = ((x - x0) * ly - (y - y0) * lx) / len;
-        var along = ((x - x0) * lx + (y - y0) * ly) / len;
-        var n = 0.6 + 0.25 * Math.sin(along * 0.11 + d * 0.07) + 0.15 * Math.sin(along * 0.29 - d * 0.21 + 1.3);
-        var core = Math.exp(-(d / bw) * (d / bw));
-        var dust = Math.exp(-((d - bw * 0.15) / (bw * 0.18)) * ((d - bw * 0.15) / (bw * 0.18))) * (0.5 + 0.5 * Math.sin(along * 0.05));
-        var side = Math.min(1, Math.abs(x - cx) / colHalf);
-        var dim = 0.35 + 0.65 * side * side;
-        var t = Math.max(0, Math.min(1, (core * n - dust * 0.35) * dim));
-        var skyC = dither(SKY, y / H, x, y);
-        MW[0] = skyC; // milky way fades into the local sky colour
-        put(x, y, t > 0.02 ? dither(MW, t, x, y) : skyC);
-      }
-    }
-    staticScene = new Uint8ClampedArray(buf);
+  // Night sky, drawn at full screen resolution: a soft milky way and twinkling stars,
+  // both fading out behind the centre column where the text is.
+  var night = null, nightShoot = null;
+  var COLUMN_HALF = 380; // css px from the centre that stays clear for the text
 
-    // stars, denser inside the milky way
-    var SC = P.stars.map(hex);
-    nightStars = [];
-    var target = Math.round(W * H * 0.014);
-    for (var tries = 0; nightStars.length < target && tries < target * 6; tries++) {
-      x = Math.floor(r() * W); y = Math.floor(r() * H);
-      var dd = ((x - x0) * ly - (y - y0) * lx) / len;
-      var inBand = Math.exp(-(dd / bw) * (dd / bw));
-      if (r() > 0.35 + 0.65 * inBand) continue;
-      var big = r() < 0.06;
-      nightStars.push({
-        x: x, y: y, c: SC[Math.floor(r() * SC.length)],
-        base: big ? 0.9 + r() * 0.1 : 0.35 + r() * 0.55,
-        big: big,
-        speed: 0.6 + r() * 1.8,
-        phase: r() * Math.PI * 2,
-        depth: r() < 0.5 ? 0.25 : 0.5 + r() * 0.45
+  function smooth(a, b, x) {
+    var t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  }
+
+  function setupNight() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var vw = window.innerWidth, vh = window.innerHeight;
+    canvas.width = Math.round(vw * dpr);
+    canvas.height = Math.round(vh * dpr);
+    var r = rng(42), cx = vw / 2;
+    // how visible things are at a given x: low over the text column, full at the sides
+    var narrow = vw < 2 * COLUMN_HALF + 160;
+    function vis(x) {
+      if (narrow) return 0.35;
+      return 0.06 + 0.94 * smooth(COLUMN_HALF - 40, COLUMN_HALF + 140, Math.abs(x - cx));
+    }
+
+    // static layer: sky gradient + milky way
+    var layer = document.createElement('canvas');
+    layer.width = canvas.width; layer.height = canvas.height;
+    var g = layer.getContext('2d');
+    g.scale(dpr, dpr);
+    var sky = g.createLinearGradient(0, 0, 0, vh);
+    sky.addColorStop(0, '#080c1a'); sky.addColorStop(1, '#121833');
+    g.fillStyle = sky; g.fillRect(0, 0, vw, vh);
+
+    var mw = document.createElement('canvas');
+    mw.width = canvas.width; mw.height = canvas.height;
+    var m = mw.getContext('2d');
+    m.scale(dpr, dpr);
+    m.globalCompositeOperation = 'lighter';
+    var x0 = -vw * 0.05, y0 = vh * 1.0, x1 = vw * 1.05, y1 = 0;
+    var band = Math.max(vw, vh) * 0.11;
+    var tints = ['120,100,200', '90,110,210', '170,120,200', '110,130,220'];
+    for (var i = 0; i < 260; i++) {
+      var t = r(), off = (r() + r() + r() - 1.5) * band;
+      var bx = x0 + (x1 - x0) * t - off * 0.5, by = y0 + (y1 - y0) * t - off * 0.85;
+      var rad = band * (0.35 + r() * 0.9);
+      var gr = m.createRadialGradient(bx, by, 0, bx, by, rad);
+      gr.addColorStop(0, 'rgba(' + tints[i % tints.length] + ',' + (0.05 + r() * 0.05) + ')');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      m.fillStyle = gr; m.fillRect(bx - rad, by - rad, rad * 2, rad * 2);
+    }
+    // darker dust lane slightly off the band's centre
+    m.globalCompositeOperation = 'source-over';
+    for (var j = 0; j < 90; j++) {
+      var tt = r(), o2 = (r() - 0.5) * band * 0.5 + band * 0.12;
+      var dx = x0 + (x1 - x0) * tt - o2 * 0.5, dy = y0 + (y1 - y0) * tt - o2 * 0.85;
+      var dr = band * (0.15 + r() * 0.3);
+      var dg = m.createRadialGradient(dx, dy, 0, dx, dy, dr);
+      dg.addColorStop(0, 'rgba(8,12,26,' + (0.18 + r() * 0.12) + ')');
+      dg.addColorStop(1, 'rgba(8,12,26,0)');
+      m.fillStyle = dg; m.fillRect(dx - dr, dy - dr, dr * 2, dr * 2);
+    }
+    // erase the milky way behind the text column
+    if (!narrow) {
+      m.globalCompositeOperation = 'destination-out';
+      var hole = m.createLinearGradient(0, 0, vw, 0);
+      var a0 = (cx - COLUMN_HALF - 140) / vw, a1 = (cx - COLUMN_HALF + 40) / vw;
+      hole.addColorStop(0, 'rgba(0,0,0,0)');
+      hole.addColorStop(Math.max(0, a0), 'rgba(0,0,0,0)');
+      hole.addColorStop(Math.max(0, a1), 'rgba(0,0,0,0.92)');
+      hole.addColorStop(Math.min(1, 1 - a1), 'rgba(0,0,0,0.92)');
+      hole.addColorStop(Math.min(1, 1 - a0), 'rgba(0,0,0,0)');
+      hole.addColorStop(1, 'rgba(0,0,0,0)');
+      m.fillStyle = hole; m.fillRect(0, 0, vw, vh);
+    } else {
+      m.globalCompositeOperation = 'destination-out';
+      m.fillStyle = 'rgba(0,0,0,0.55)'; m.fillRect(0, 0, vw, vh);
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(mw, 0, 0);
+
+    // stars, denser along the milky way, sparse behind the text
+    var colors = ['255,255,255', '214,228,255', '255,236,204', '232,220,255'];
+    var stars = [], count = Math.round(vw * vh / 1100);
+    var lx = x1 - x0, ly = y1 - y0, len = Math.sqrt(lx * lx + ly * ly);
+    for (var tries = 0; stars.length < count && tries < count * 8; tries++) {
+      var sx = r() * vw, sy = r() * vh;
+      var d = ((sx - x0) * ly - (sy - y0) * lx) / len;
+      var inBand = Math.exp(-(d / band) * (d / band));
+      var v = vis(sx);
+      if (r() > (0.3 + 0.7 * inBand) * (0.15 + 0.85 * v)) continue;
+      var big = r() < 0.05;
+      stars.push({
+        x: sx, y: sy, v: v,
+        size: big ? 1.3 + r() * 0.6 : 0.45 + r() * 0.75,
+        c: colors[Math.floor(r() * colors.length)],
+        base: big ? 0.95 : 0.35 + r() * 0.6,
+        big: big, speed: 0.6 + r() * 1.8, phase: r() * Math.PI * 2,
+        depth: r() < 0.5 ? 0.3 : 0.55 + r() * 0.4
       });
     }
+    night = { layer: layer, stars: stars, dpr: dpr, vw: vw, vh: vh, vis: vis };
   }
 
-  function blend(x, y, c, a) {
-    if (x < 0 || y < 0 || x >= W || y >= H || a <= 0) return;
-    var i = (y * W + x) * 4;
-    buf[i] += (c[0] - buf[i]) * a; buf[i + 1] += (c[1] - buf[i + 1]) * a; buf[i + 2] += (c[2] - buf[i + 2]) * a;
-  }
-
-  function drawNightFrame(t) {
-    buf.set(staticScene);
-    for (var k = 0; k < nightStars.length; k++) {
-      var s = nightStars[k];
+  function drawNight(t) {
+    if (!night) return;
+    var n = night;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(n.layer, 0, 0);
+    ctx.setTransform(n.dpr, 0, 0, n.dpr, 0, 0);
+    for (var k = 0; k < n.stars.length; k++) {
+      var s = n.stars[k];
       var tw = reduce ? 1 : 0.5 + 0.5 * Math.sin(t * s.speed + s.phase);
-      var a = s.base * (1 - s.depth * (1 - tw));
-      blend(s.x, s.y, s.c, a);
+      var a = s.base * (1 - s.depth * (1 - tw)) * s.v;
+      if (a < 0.02) continue;
       if (s.big) {
-        var arm = a * 0.45;
-        blend(s.x - 1, s.y, s.c, arm); blend(s.x + 1, s.y, s.c, arm);
-        blend(s.x, s.y - 1, s.c, arm); blend(s.x, s.y + 1, s.c, arm);
+        var glow = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.size * 5);
+        glow.addColorStop(0, 'rgba(' + s.c + ',' + (a * 0.35) + ')');
+        glow.addColorStop(1, 'rgba(' + s.c + ',0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(s.x - s.size * 5, s.y - s.size * 5, s.size * 10, s.size * 10);
       }
+      ctx.fillStyle = 'rgba(' + s.c + ',' + a + ')';
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2); ctx.fill();
     }
-    // an occasional shooting star
     if (nightShoot) {
       var p = (t - nightShoot.t0) / nightShoot.dur;
       if (p >= 1) nightShoot = null;
       else {
         var hx = nightShoot.x + nightShoot.dx * p, hy = nightShoot.y + nightShoot.dy * p;
-        for (var j = 0; j < 10; j++) {
-          blend(Math.round(hx - nightShoot.dx * 0.03 * j), Math.round(hy - nightShoot.dy * 0.03 * j), [255, 255, 255], (1 - j / 10) * Math.sin(p * Math.PI));
-        }
+        var tx = hx - nightShoot.dx * 0.35, ty = hy - nightShoot.dy * 0.35;
+        var lg = ctx.createLinearGradient(tx, ty, hx, hy);
+        var fade = Math.sin(p * Math.PI);
+        lg.addColorStop(0, 'rgba(255,255,255,0)');
+        lg.addColorStop(1, 'rgba(255,255,255,' + (0.85 * fade) + ')');
+        ctx.strokeStyle = lg; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
       }
     }
-    ctx.putImageData(img, 0, 0);
   }
 
   function startNight() {
     var last = 0;
     function loop(ms) {
       requestAnimationFrame(loop);
-      if (document.hidden || ms - last < 90) return;
+      if (document.hidden || ms - last < 66) return;
       last = ms;
       var t = ms / 1000;
-      if (!nightShoot && Math.random() < 0.006) {
-        var fromLeft = Math.random() < 0.5;
+      if (!nightShoot && night && Math.random() < 0.004) {
+        var fromLeft = Math.random() < 0.5, vw = night.vw, vh = night.vh;
+        var side = Math.max(60, vw / 2 - COLUMN_HALF - 40);
         nightShoot = {
           t0: t, dur: 0.9,
-          x: fromLeft ? W * (0.05 + Math.random() * 0.15) : W * (0.8 + Math.random() * 0.15),
-          y: H * (0.05 + Math.random() * 0.25),
-          dx: (fromLeft ? 1 : -1) * W * 0.12, dy: H * 0.12
+          x: fromLeft ? side * (0.1 + Math.random() * 0.4) : vw - side * (0.1 + Math.random() * 0.4),
+          y: vh * (0.05 + Math.random() * 0.25),
+          dx: (fromLeft ? 1 : -1) * side * 0.6, dy: vh * 0.15
         };
       }
-      drawNightFrame(t);
+      drawNight(t);
     }
     requestAnimationFrame(loop);
   }
 
   function setup() {
+    if (P.scene === 'night') { setupNight(); drawNight(performance.now() / 1000); return; }
     var vw = window.innerWidth, vh = window.innerHeight;
     var scale = Math.max(4, Math.round(vw / 240));
     W = Math.ceil(vw / scale);
@@ -374,7 +434,6 @@ var THEMES = {
     img = ctx.createImageData(W, H);
     buf = img.data;
     if (P.scene === 'forest') { drawForest(vw, scale); return; }
-    if (P.scene === 'night') { drawNightStatic(vw, scale); drawNightFrame(performance.now() / 1000); return; }
     horizon = Math.round(H * 0.5);
     sunR = Math.max(6, Math.round(Math.min(W, H) * 0.13));
     sunX = Math.round(W / 2);
